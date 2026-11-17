@@ -1,6 +1,6 @@
 # Welcome to the UMDos Wiki!
 
-> "In this universe filled with vanity, we choose to build absolute, tangible order with lines of assembly code."
+> NEKO!
 
 **UMDos** 是由 [Universal Micro Devices (UMD)](https://github.com/Universal-Micro-Devices) 组织从零开始（From Scratch）独立开发的微型操作系统。我们抛弃了臃肿的黑盒封装，使用纯 C 语言与 NASM 汇编，直接与底层硬件对话。
 
