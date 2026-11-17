@@ -10,11 +10,10 @@
 
 ## 🗺️ 核心导航 (Navigation)
 
-*   **[1. 架构概览 (Architecture)](link-to-new-page)**：深入了解 UMDos 的宏内核设计、双轨启动链（Legacy BIOS & UEFI）。
-*   **[2. 编译与运行 (Build & Run)](link-to-new-page)**：如何在自己的机器上使用 `zig cc` 与 `nasm` 编译 UMDos，并在 QEMU 或物理机上启动它。
-*   **[3. 核心组件 (Components)](link-to-new-page)**：UMDFS 虚拟文件系统、内存分页管理、ACPI 电源管理等底层实现细节。
-*   **[4. 常见问题 (Troubleshooting)](link-to-new-page)**：遇到 `UMDos PANIC` 怎么办？如何读懂 `exception 3 #BP` 和寄存器状态？
-*   **[5. 开发路线图 (Roadmap)](link-to-new-page)**：从 P1 到 P22，UMDos 的下一站是哪里。
+*   **[[Architecture]]**：深入了解 UMDos 的宏内核设计、双轨启动链（Legacy BIOS & UEFI）。
+*   **[[Build & Run]]**：如何在自己的机器上使用 `zig cc` 与 `nasm` 编译 UMDos，并在 QEMU 或物理机上启动它。
+*   **[[Components]]**：UMDFS 虚拟文件系统、内存分页管理、ACPI 电源管理等底层实现细节。
+*   **[[Troubleshooting]]**：遇到 `UMDos PANIC` 怎么办？如何读懂 `exception 3 #BP` 和寄存器状态？
 
 ---
 
