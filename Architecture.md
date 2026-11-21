@@ -1,26 +1,72 @@
-# UMDos 架构概览 (Architecture Overview)
+# 架构概览 (Architecture)
 
-UMDos 是一个完全从零开始（From Scratch）编写的 64 位独立操作系统。我们抛弃了现代操作系统中繁琐的中间件和黑盒封装，采用 **宏内核 (Monolithic Kernel)** 架构，由纯 C 语言与 NASM 汇编构建。
+UMDos 是从零编写的 x86 宏内核（monolithic kernel）：16 位实模式汇编起步，
+经 32 位保护模式进入 64 位长模式，之后全部由 freestanding C 接管。
+不链接 libc，不依赖固件运行时。
 
-## 1. 启动链路 (Boot Chain)
+## 1. 双轨启动链
 
-UMDos 实现了极其罕见的 **Legacy BIOS 与 UEFI 双轨并存** 启动机制。
+| 阶段 | 文件 | 作用 |
+|---|---|---|
+| stage 1 | `src/boot.asm` | 16 位实模式，LBA 0 / `0x7C00`，读入后续阶段 |
+| stage 2 | `src/loader.asm` | 打开 A20、建 GDT、进入 32 位保护模式 |
+| stage 3 | `src/head.asm` | 建立 4 级页表，切换到 64 位长模式 |
+| kernel | `src/kernel/start.asm` + C | 接管后进入 `kmain` |
 
-*   **Legacy BIOS 路径**：
-    *   `boot.asm`：运行于 16 位实模式，负责读取磁盘并加载 Loader。
-    *   `loader.asm`：负责开启 A20 地址线、建立 GDT（全局描述符表），进入 32 位保护模式。
-    *   `head.asm`：负责建立 4 级页表，切换到 64 位长模式 (Long Mode)。
-*   **UEFI 路径**：
-    *   `efi_loader.c`：基于 Zig 编译的 PE32+ 应用。通过 `GOP` (Graphics Output Protocol) 获取线性帧缓冲，调用 `ExitBootServices()` 脱离固件，直接跳入内核入口 `0x10000`。
-*   **混合 ISO**：通过 El Torito 规范，将 BIOS 初始项与 UEFI 目录项打包在同一个 `.iso` 中，实现“一盘走天下”。
+UEFI 路径独立：`efi/efi_loader.c` 编译成 PE32+ 应用，用 GOP 取得线性帧缓冲，
+调用 `ExitBootServices()` 脱离固件后跳到同一个内核入口。`efi/mkfat.py` 与
+`efi/gen_embed.py` 把 EFI 镜像嵌入 ISO，`build.py` 用 El Torito 把 BIOS
+初始项与 EFI 目录项打进同一个 `.iso`，实现一盘双启。
 
-## 2. 内核与硬件交互
+扇区布局见 [docs/boot-map.md](https://github.com/Universal-Micro-Devices/UMDos/blob/main/docs/boot-map.md)。
 
-*   **中断与异常**：初期建立 64 位 IDT，由 8259A PIC 接管中断（未来 P15 将迁移至 LAPIC/IOAPIC）。发生错误时触发 `UMDos PANIC` 并挂起。
-*   **ACPI 解析**：内核启动时扫描 RSDP 与 XSDT，解析 FADT 与 MADT，实现 S5 关机（写 `PM1a_CNT`）与硬件复位（`RESET_REG`）。
-*   **图形渲染**：直接操作 VBE (BIOS) 或 GOP (UEFI) 的 32 位线性帧缓冲，不依赖任何显卡驱动，手写像素绘制与点阵字库。
+## 2. 内核骨架
 
-## 3. 内存模型与隔离
+| 子系统 | 源文件 |
+|---|---|
+| 描述符与中断 | `gdt.c` `idt.c` `isr.asm` `irq.c` |
+| 内存 | `mem.c`（分页 + 堆） |
+| 多核 | `smp.c` `smp_tramp.asm` `percpu.c` `spinlock.h` |
+| 进程 | `proc.c` `task.c` `switch.asm` `syscall.c` |
+| 用户态 | `user.c` + `user/`（自带 libc） |
+| 设备 | `dev.c` `pci.c` `acpi.c` `input.c` |
+| 存储 | `ata.c` `ahci.c` |
+| 文件系统 | `fs.c` `vfs.c` |
+| 界面 | `term.c` `gfx.c` `ui.c` `sh.c` |
+| 安全 | `auth.c` `sec.c` `sha256.c` `sha3.c` |
 
-*   采用 4 级页表机制管理物理内存。
-*   内核空间与用户空间（未来支持 Ring 3）严格隔离。所有内核代码运行在 Ring 0 宏内核态，提供最高效的系统调用与设备响应。
+## 3. 硬件交互要点
+
+- **中断与异常**：64 位 IDT，起步用 8259A PIC；异常统一进入 `UMDos PANIC`
+  路径，打印 `rip`、`cr2` 与寄存器快照后停机。
+- **定时与调度**：PIT 驱动的抢占式调度，上下文切换在 `switch.asm`，
+  `task.c` 维护就绪队列，`proc.c` 管理进程表。
+- **SMP**：解析 ACPI MADT 后通过 INIT-SIPI-SIPI 唤醒 AP，
+  `smp_tramp.asm` 做长模式入口，`percpu.c` 提供每 CPU 数据，`spinlock.h`
+  提供自旋锁。
+- **ACPI**：扫描 RSDP/XSDT，解析 FADT 与 MADT，实现 S5 关机
+  （写 `PM1a_CNT`）与硬件复位（`RESET_REG`）。
+- **图形**：VBE / GOP 线性帧缓冲，`gfx.c` 画点线面，`font8x16.h` 与
+  `umdlogo.h` 提供点阵字模和启动标志。
+
+## 4. 构建约束
+
+- 内核用 `zig cc -target x86_64-freestanding` 编译，`-ffreestanding
+  -fno-stack-protector -fno-pic -mno-red-zone -mgeneral-regs-only`；
+  没有 libc，全部靠 `libk.c` 与内联汇编。
+- 镜像体积受分区布局约束：内核区 320 扇区（96KB），文件系统区 256 扇区
+  （128KB），常量写在 `build.py` 顶部。
+- 内核镜像、文件系统镜像、EFI 镜像都嵌在固定 LBA 上，
+  改动请同步 `docs/boot-map.md`。
+
+## 5. 设计取舍
+
+| 选择 | 理由 |
+|---|---|
+| 不用 GRUB / Multiboot | 引导链本身也是要写的东西，不借轮子 |
+| 不用现成 FAT 驱动 | 自写 `fs.c` + `fsgen.py`，格式自己定，便于加元数据 |
+| 轮询式 ATA/AHCI | 先保证可预测与可调试，IRQ/NCQ 留待后续 |
+| 全内核单地址空间 | 规模小，省掉多级抽象，换实现速度 |
+
+相关阶段文档：`docs/p3-p4.md` … `docs/p18.md`，索引见
+[docs/README.md](https://github.com/Universal-Micro-Devices/UMDos/blob/main/docs/README.md)。

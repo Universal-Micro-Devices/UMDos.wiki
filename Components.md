@@ -1,29 +1,62 @@
+# 内核组件 (Components)
 
----
+所有组件运行在内核空间（Ring 0），通过函数调用而非 IPC 协作；
+用户态程序经 `syscall.c` 进入。
 
-### 📄 页面 3：核心组件 (Components)
+## 1. 文件系统：UMDFS
 
-```markdown
-# 核心组件 (Core Components)
+- `vfs.c` 提供统一入口：`open` `read` `write` `seek` `close` `mkdir`
+  `unlink` `opendir` `readdir`；
+- `fs.c` 是自研的 UMDFS 实现：超级块 + 目录项 + 块位图，
+  支持多级目录与文件属性；
+- `fsgen.py` 在构建期把 `src/` 里的初始文件打成 128KB 镜像，
+  烧在固定 LBA 上，第一次挂载即可用；
+- 写操作直接落盘，重启后内容保留（`tools/test_persist.py` 验收）。
 
-UMDos 是一个高度模块化的宏内核，所有的核心组件都直接运行在内核空间 (Ring 0)，以实现极致的性能。
+## 2. 认证与安全
 
-## 1. VFS 与 UMDFS (文件系统)
-*   **VFS (虚拟文件系统)**：提供 `open`, `read`, `write`, `mkdir`, `unlink` 等标准 POSIX 接口。
-*   **UMDFS**：自研的轻量级持久化文件系统。超级块结构 + 32 个目录项 + 块位图 + 数据区。支持多级目录（如 `/CONFIG/AUTH`）。
-*   **持久化**：底层通过 `ata.c` 的 ATA PIO 驱动读写磁盘扇区，每次修改文件后，自动刷写数据回磁盘。
+| 组件 | 文件 | 说明 |
+|---|---|---|
+| 哈希 | `sha256.c` `sha3.c` | 纯 C 实现，无外部依赖 |
+| 认证 | `auth.c` | 用户表、口令哈希校验、登录会话 |
+| 权限 | `sec.c` | 文件属主与访问检查 |
+| 16 位侧 | `src/inc/sha256.inc` | 引导阶段的口令/镜像校验 |
 
-## 2. 安全与认证 (P12)
-*   **多用户隔离**：支持 `user` 与 `administrator`。
-*   **密码哈希**：所有密码均以 `SHA-3` 加盐哈希的形式存储在 `/config/auth` 中，磁盘上绝不出现任何明文。
-*   **限速机制**：内置登录失败限速锁定机制，防止暴力破解。
+口令以哈希形式保存在 UMDFS 中，明文不落盘。管理员口令重置尚未提供，
+见 [[Troubleshooting]]。
 
-## 3. 设备驱动 (Drivers)
-*   **ATA PIO (主 IDE 通道)**：通过 28 位 LBA 寻址读写磁盘。
-*   **PS/2 键盘与鼠标**：轮询 8042 控制器，支持扫描码集 1，鼠标支持 3 字节封包解析。
-*   **VBE / GOP**：统一抽象出 Framebuffer 接口，支持 1280x720x32 位真彩色渲染。
+## 3. 设备模型
 
-## 4. Shell 与终端 (P11)
-*   完全从零手写的命令行解释器 (`sh.c`)。
-*   支持 `cd`, `ls`, `cat`, `mkdir`, `whoami`, `shutdown`, `reboot` 等指令。
-*   完美融入操作系统的 VFS 体系，支持绝对路径与相对路径。
+`dev.c` 维护设备表，统一 `read` / `write` / `ioctl` 入口：
+
+- `serial`、`kbd`、`mouse` 字符设备；
+- `ahci0` / `ahci1`、`ata` 块设备（见 [[Disk-Subsystem]]）；
+- `pci.c` 负责枚举与 BAR 分配，`acpi.c` 解析 RSDP/XSDT/FADT/MADT。
+
+## 4. Shell 与终端
+
+`sh.c` 实现内建命令（`ls` `cd` `cat` `mkdir` `rm` `write` `edit`
+`login` `reboot` `shutdown` 等），`term.c` 负责行编辑、历史、滚动与
+ANSI 风格光标控制。输入来自键盘驱动或串口。
+
+## 5. 图形与界面
+
+- `gfx.c`：帧缓冲后端，画点、线、矩形、位图、填充；
+- `font8x16.h` / `umdlogo.h`：点阵字模与启动标志；
+- `ui.c`：类 DOS 桌面——标题栏、窗口、菜单、光标、鼠标指针；
+- 文本编辑器为全屏程序，支持查找、替换、粘贴、缩进，
+  截图见仓库 `shots/` 目录。
+
+## 6. 进程与内存
+
+- `mem.c`：物理页分配 + 4 级页表映射 + 简单堆；
+- `proc.c` / `task.c`：进程表、就绪队列、时间片轮转；
+- `syscall.c`：系统调用分派，用户态由 `user/` 中的程序与自带 libc 使用；
+- `smp.c` / `percpu.c` / `spinlock.h`：多核启动与并发保护。
+
+## 7. 相关文档
+
+- [docs/p9-p10.md](https://github.com/Universal-Micro-Devices/UMDos/blob/main/docs/p9-p10.md) — VFS 与文件系统
+- [docs/p11-p12.md](https://github.com/Universal-Micro-Devices/UMDos/blob/main/docs/p11-p12.md) — 任务、系统调用、认证
+- [docs/p13-p14.md](https://github.com/Universal-Micro-Devices/UMDos/blob/main/docs/p13-p14.md) — SMP
+- [docs/p17.md](https://github.com/Universal-Micro-Devices/UMDos/blob/main/docs/p17.md) — 图形与桌面
