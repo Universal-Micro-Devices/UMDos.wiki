@@ -43,7 +43,7 @@ objdump -d kernel.elf | less        # 找 rip 附近的函数
 - 不要直接把 `.img` 当硬盘挂载，先转换：
 
 ```sh
-VBoxManage convertfromraw "UMDos v2.6.112-dev.15 hdd.img" UMDos.vdi
+VBoxManage convertfromraw "UMDos v2.6.112 hdd.img" UMDos.vdi
 ```
 
 ## 5. 忘记管理员口令
@@ -51,6 +51,9 @@ VBoxManage convertfromraw "UMDos v2.6.112-dev.15 hdd.img" UMDos.vdi
 目前没有恢复机制：口令以哈希保存在 UMDFS 里，无法反推。
 开发阶段直接用新的 `hdd.img` 覆盖，或重新跑安装盘。
 救援模式（重置口令）计划在后续阶段评估。
+
+> `images/v2.6.112/` 里的系统 ISO 是**未安装**的 public 镜像，用的是开发期
+> 回退认证，和安装后的正式认证不同；不要拿它当已配置系统使用。
 
 ## 6. 磁盘写入后数据不一致
 

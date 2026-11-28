@@ -42,8 +42,8 @@ python tools/build_installer.py
 ```
 
 产物落在仓库根目录，文件名形如
-`UMDos v2.6.112-dev.15 floppy.img`、`.hdd.img`、`.iso`；
-仓库里另存了一份在 `images/dev15/`。
+`UMDos v2.6.112 floppy.img`、`.hdd.img`、`.iso`；
+仓库里另存了一份在 `images/v2.6.112/`。
 
 ## 3. 用 QEMU 运行
 
@@ -51,23 +51,23 @@ python tools/build_installer.py
 
 ```sh
 qemu-system-x86_64 -m 512M \
-  -drive format=raw,file="UMDos v2.6.112-dev.15 floppy.img",if=floppy \
+  -drive format=raw,file="UMDos v2.6.112 floppy.img",if=floppy \
   -serial stdio
 ```
 
 光盘启动：
 
 ```sh
-qemu-system-x86_64 -m 512M -cdrom "UMDos v2.6.112-dev.15.iso" -boot d -serial stdio
+qemu-system-x86_64 -m 512M -cdrom "UMDos v2.6.112.iso" -boot d -serial stdio
 ```
 
 双盘 AHCI（P15 之后的驱动验收用）：
 
 ```sh
 qemu-system-x86_64 -m 512M -device ahci,id=ahci \
-  -drive id=d0,file="UMDos v2.6.112-dev.15 hdd.img",if=none,format=raw \
+  -drive id=d0,file="UMDos v2.6.112 hdd.img",if=none,format=raw \
   -device ide-hd,drive=d0,bus=ahci.0 \
-  -drive id=d1,file="UMDos v2.6.112-dev.15 floppy.img",if=none,format=raw \
+  -drive id=d1,file="UMDos v2.6.112 floppy.img",if=none,format=raw \
   -device ide-hd,drive=d1,bus=ahci.1 -serial stdio
 ```
 

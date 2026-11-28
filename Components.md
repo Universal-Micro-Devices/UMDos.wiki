@@ -31,7 +31,15 @@
 
 - `serial`、`kbd`、`mouse` 字符设备；
 - `ahci0` / `ahci1`、`ata` 块设备（见 [[Disk-Subsystem]]）；
+- `usb_hid`：UHCI 主机控制器 + HID boot 键盘/鼠标（`usb_uhci.c`）；
+- `audio`：AC'97 混音/采样输出（`audio.c`），用户态经 `audio_write` 写入；
 - `pci.c` 负责枚举与 BAR 分配，`acpi.c` 解析 RSDP/XSDT/FADT/MADT。
+
+## 3.1 应用包 `.umpkg`
+
+`pkg.c` 提供最小应用包格式的加载与安装：包内是一个清单加若干文件，
+`tools/mkpkg.py` 负责打包，安装后落在 `/apps` 下，桌面与 shell 都能启动。
+格式与回归记录见 `docs/p20.md`、`docs/p20-regression.md`。
 
 ## 4. Shell 与终端
 
@@ -59,3 +67,6 @@ ANSI 风格光标控制。输入来自键盘驱动或串口。
 - [docs/p11-p12.md](https://github.com/Universal-Micro-Devices/UMDos/blob/main/docs/p11-p12.md) — 任务、系统调用、认证
 - [docs/p13-p14.md](https://github.com/Universal-Micro-Devices/UMDos/blob/main/docs/p13-p14.md) — SMP
 - [docs/p17.md](https://github.com/Universal-Micro-Devices/UMDos/blob/main/docs/p17.md) — 图形与桌面
+- [docs/p20.md](https://github.com/Universal-Micro-Devices/UMDos/blob/main/docs/p20.md) — 应用包 `.umpkg` 与 `/apps`
+- [docs/p21.md](https://github.com/Universal-Micro-Devices/UMDos/blob/main/docs/p21.md) — AC'97 音频
+- [docs/usb-uhci.md](https://github.com/Universal-Micro-Devices/UMDos/blob/main/docs/usb-uhci.md) — UHCI 与 HID 键鼠

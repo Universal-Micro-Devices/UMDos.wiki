@@ -24,10 +24,20 @@ python tools/test_all.py # 顺序执行全部用例
 | `test_p15p16.py` | P15–P18 | ATA/AHCI、PCI、越界错误、端口复位、写读回环 |
 | `test_chain.py` | 引导链 | 四阶段加载与跳转 |
 | `test_persist.py` | 持久化 | 重启后文件仍在 |
+| `test_p20.py` | P20 | `.umpkg` 打包、`/apps` 平台、安装与运行 |
+| `test_p21.py` | P21 | AC'97 初始化、`audio_write`、WAV 播放 |
 | `test_editor.py` / `test_edit2.py` | 编辑器 | 查找、替换、粘贴、缩进 |
 | `test_mouse.py` | 输入 | 鼠标移动与点击 |
 | `test_installer.py` | 安装器 | 分区、写入、引导修复 |
+| `qemu_smoke.py` | 真机 | QEMU 下完整启动到桌面 |
+| `uefi_smoke.py` | 真机 | OVMF/UEFI 下启动到桌面 |
+| `usb_uhci_qemu.py` | 输入 | UHCI + HID 键盘/鼠标 |
 | `verify_iso.py` | 镜像 | El Torito 记录与 ISO 结构 |
+| `verify_manifest.py` | 发布 | 按 `RELEASE-MANIFEST.SHA256` 校验全树 |
+
+> 模拟器用例（`emu_ui.py` 系）只作回归，不作为「真机可启动」的证据；
+> 真机结论以 QEMU / OVMF 的结果为准，范围见
+> `docs/test-matrix.md` 与 `docs/verification.md`。
 
 ## 3. AHCI 用例细节（P18）
 
